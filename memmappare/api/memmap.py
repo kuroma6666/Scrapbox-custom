@@ -7,6 +7,7 @@ table を指定すると、map: は表から作り、YAML からは設定だけ�
 """
 import csv
 import html
+import http.client
 import io
 import os
 import re
@@ -14,7 +15,6 @@ import subprocess
 import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler
-from urllib.error import URLError
 from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import Request, urlopen
 
@@ -144,7 +144,7 @@ class handler(BaseHTTPRequestHandler):
                 body = error_svg("page と、file か table を指定してください")
         except subprocess.TimeoutExpired:
             body = error_svg("時間内に描画できませんでした")
-        except (URLError, ValueError) as e:  # HTTPError は URLError の一種
+        except (OSError, ValueError, http.client.HTTPException) as e:  # URLError とタイムアウトは OSError の一種
             body = error_svg("エラー: %s" % e)
         # 画像は 200 で返さないと、エラーの文が表示されない
         self.send_response(200)
