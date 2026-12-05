@@ -14,7 +14,7 @@ Cosense（Scrapbox）で使う UserScript とブックマークレットは [Use
 
 ## メモリマップの画像（cosense-memmap）
 
-[cosense-memmap](https://cosense-memmap.vercel.app) は、Cosense のページに書いた YAML をメモリマップの SVG 画像にする Vercel 上のサービスである。ソースコードはこのリポジトリに無い。描画には [LinkerScope](https://github.com/raulgotor/linkerscope) を使う。
+cosense-memmap は、Cosense のページに書いた YAML をメモリマップの SVG 画像にする Vercel 上のサービスである。ソースコードはこのリポジトリに無い。描画には [LinkerScope](https://github.com/raulgotor/linkerscope) を使う。
 
 ページに画像リンクと YAML のコードブロックを書く。次は [memmap-test](https://scrapbox.io/kuroma6666/memmap-test) ページの内容である。
 
@@ -44,6 +44,6 @@ code:memmap.yaml
  - {address: 0xC000, size: 0x4000, id: io, name: I/O}
 ```
 
-- `page` には、YAML を書いたページの名前を指定する。一致しないと「HTTP Error 404」と書かれた画像が表示される。ページ名を変えたら `page` も直す
+- `page` には YAML を書いたページの名前を、`file` には `code:` の後に書いた名前を指定する。どちらかが一致しないと「HTTP Error 404」と書かれた画像が表示される。ページ名やコードブロックの名前を変えたら、リンクも直す
 - 読めるのは kuroma6666 プロジェクトの公開ページだけである
 - 画像は 60 秒キャッシュされるため、YAML の変更が画像に出るまで 1 分ほどかかる
