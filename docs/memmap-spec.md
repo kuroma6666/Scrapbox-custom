@@ -43,7 +43,7 @@
 - Cosense のページに `code:` ブロックで書いた YAML を、Vercel 上の関数が取得し、LinkerScope でメモリマップの SVG にして返す。画像リンク 1 本で表示できる。
 - YAML は LinkerScope の `map:`（区間の一覧）と設定（`areas:` など）を 1 ファイルにまとめた形である。最小は `map:` だけで、各区間に `address`、`size`、`id` が必須。
 - 関数は失敗しても HTTP 200 で、エラー文を入れた SVG を返す。ただし `api/memmap.py` が捕まえない例外があり、その場合は 200 の SVG にならない（[2.6](#26-捕まえない例外制限)）。
-- 実装を読むと、`break` フラグは `areas:` を 1 つ以上書かないと失敗する。`sections:` による上書きの `flags:` は、`map:` の `flags` と同じ型（文字列か配列）で書く。どちらも誤ると描画に失敗する（[3.6](#36-flags)）。
+- 実装を読むと、`break` フラグは `areas:` を 1 つ以上書かないと失敗する。`sections:` による上書きの `flags:` は、`map:` の `flags` と同じ型（文字列か配列）で書く。`flags` の型を誤ると、描画に失敗するか、追記したフラグが無視される（[3.6](#36-flags)）。
 - Cosense の画面での目視、YAML 編集後の更新、Cosense 側の空行の扱いは未確認（[5](#5-制約と未確認の点)）。
 
 確度の表記: `[事実]` は一次情報か手元の描画で確認した。`[推定]` は状況証拠からの推論。`[未確認]` は確認していない。根拠の `file:行` は cosense-memmap のソースのフォルダからの相対パスで、ソースはこのリポジトリに無い。`linkerscope/` は [LinkerScope の ba13813](https://github.com/raulgotor/linkerscope/tree/ba13813088f886cbe8ae96e51700a41dfb4375e3) で読める。根拠に書いた README.md は cosense-memmap のソースに付属するもので、このリポジトリの README.md ではない。「検証」は [6](#6-検証の記録) の番号。
@@ -145,7 +145,7 @@ flowchart TD
 | 項目 | 値 | 根拠 |
 |---|---|---|
 | YAML の最大サイズ | 64 KiB（65536 バイト。超えたら拒否） | `api/memmap.py:18,26-28` |
-| Cosense の取得タイムアウト | 8 秒（接続時） | `api/memmap.py:19,25` |
+| Cosense の取得タイムアウト | 8 秒（接続と読み込みの、待ち 1 回ごと） | `api/memmap.py:19,25` |
 | 描画（子プロセス）のタイムアウト | 8 秒 | `api/memmap.py:19,39` |
 | 関数全体の最大実行時間 | 15 秒（`maxDuration`） | `vercel.json:3` |
 | 環境変数 `COSENSE_PROJECT` | 読むプロジェクト。既定 `kuroma6666` | `api/memmap.py:16` |
@@ -153,7 +153,7 @@ flowchart TD
 | 依存パッケージ | `svgwrite==1.4.3`、`PyYAML==6.0.2` | `requirements.txt` |
 | フレームワーク指定 | `"framework": null` | `vercel.json:2` |
 
-- 取得に最大 8 秒、描画に最大 8 秒かかりうるので、合計は `maxDuration` の 15 秒を超えうる。実際に超えたときの挙動は未確認。[未確認]
+- 取得は待ちが重なると 8 秒を超え、描画にも最大 8 秒かかるので、合計は `maxDuration` の 15 秒を超えうる。実際に超えたときの挙動は未確認。[未確認]
 - 環境変数は Vercel の設定で変える。コード側に既定値があるので、未設定でも動く。
 
 ### 2.6 捕まえない例外（制限）
@@ -223,7 +223,7 @@ areas:
 |---|---|---|---|---|---|
 | `title` | 文字列 | 任意 | 空 | 図の上に出す見出し（24px） | `area_view.py:48`、`map_render.py:221-229,451` |
 | `pos` | `[x, y]` | 任意 | `[50, 50]` | 図の左上の位置（px） | `area_view.py:35-39` |
-| `size` | `[幅, 高さ]` | 任意 | `[200, 500]` | 図の大きさ（px）。高さは表示アドレス範囲に割り付ける | `area_view.py:41-45,49` |
+| `size` | `[幅, 高さ]` | 任意 | `[200, 500]` | 図の大きさ（px）。高さは表示アドレス範囲に割り付ける。`break` を含む area の幅は、指定にかかわらず 200px になる | `area_view.py:41-45,49,154` |
 | `start` | 整数 | 任意 | 絞り込み後の区間の最小アドレス | 表示範囲の下端 | `area_view.py:33` |
 | `end` | 整数 | 任意 | 絞り込み後の区間の最大の終端（address + size） | 表示範囲の上端 | `area_view.py:34` |
 | `range` | `[最小, 最大]` | 任意 | 絞らない | 区間の絞り込み。[3.4](#34-area-の-section-size-と-range絞り込み) | `linkerscope.py:81,83-84` |
@@ -289,8 +289,8 @@ areas:
 書き方の制約（検証で確認）:
 
 1. **`break` は `areas:` を 1 つ以上書かないと失敗する。** `areas:` が無い既定 area では、`TypeError: list indices must be integers or slices, not str` になる。既定 area の設定が空のリストで、分割の処理が辞書として扱うため。[事実: `area_view.py:25,153-157`。検証 6]
-2. **`map:` の `flags` が文字列なら、`sections:` の `flags` も文字列で書く。配列なら配列で書く。** 混ぜると `TypeError: can only concatenate str (not "list") to str` になる。`map:` に `flags` を書かなかった区間の既定値は文字列 `''` なので、その区間に `sections:` で配列の `flags` を足すと失敗する。[事実: `map_file_loader.py:52`、`area_view.py:123`。検証 6]
-3. `map:` が配列で `sections:` が文字列のときは、配列に 1 文字ずつ追記され、`grows-up` などが判定に掛からなくなる。[推定: Python の `list += str` の動作。検証していない]
+2. **`map:` の `flags` が文字列なら、`sections:` の `flags` も文字列で書く。配列なら配列で書く。** `map:` が文字列で `sections:` が配列だと `TypeError: can only concatenate str (not "list") to str` になる。`map:` に `flags` を書かなかった区間の既定値は文字列 `''` なので、その区間に `sections:` で配列の `flags` を足すと失敗する。[事実: `map_file_loader.py:52`、`area_view.py:123`。検証 6]
+3. `map:` が配列で `sections:` が文字列のときは、配列に 1 文字ずつ追記され、`grows-up` などが判定に掛からなくなる。描画は失敗しない。[事実: 検証 8]
 4. 文字列の `flags` は部分一致で判定される（`hidden` を含む文字列なら `hidden` 扱い）。語を区切る規則は無い。複数書くときは配列が安全である。[事実: `section.py:34` などの `in` 判定]
 
 `break` の見た目は style の `break-type` で選ぶ（[3.9](#39-style)）。
@@ -306,7 +306,7 @@ labels:
 
 | キー | 型 | 必須 | 既定値 | 意味 | 根拠 |
 |---|---|---|---|---|---|
-| `address` | 整数 | 必須 | 0 | 線を引くアドレス。表示中の区間に含まれないと描かれない | `labels.py:53`、`map_render.py:172` |
+| `address` | 整数 | 任意 | 0 | 線を引くアドレス。表示中の区間に含まれないと描かれない | `labels.py:53`、`map_render.py:172` |
 | `text` | 文字列 | 任意 | `Label` | 線の端に出す文字 | `labels.py:54`、`map_render.py:643-646` |
 | `length` | 数値（px） | 任意 | 20 | 線の長さ | `labels.py:55`、`map_render.py:610` |
 | `side` | `right` か `left` | 任意 | `right` | 線を出す側。`right` 以外はすべて左として扱う | `labels.py:57`、`map_render.py:599-607` |
@@ -339,6 +339,7 @@ links:
 - 帯の `fill` と `opacity`、線の `stroke` と `stroke-width` が `style` で効く。[事実: `map_render.py:554-558,666-667`。検証 4 の `links`]
 - 整数以外の `addresses`、長さが 2 でない配列、文字列以外を含む配列は、警告を出して捨てる。[事実: `links.py:36-56`]
 - 2 つ以上を同時に捨てるとき、リストを走査しながら削除するため、隣の要素を飛ばす不具合が実装にある。不正な値は 1 つずつ直す。[事実: `links.py:36-40,42-56` の `remove` をループ内で呼ぶ実装。挙動の検証はしていない]
+- 先頭の area に `break` があると、線と帯の左端が区間の位置とずれる。`break` は 2 番目以降の area で使う。[事実: `map_render.py:512-517`。検証 8]
 - 帯の両端が、左の図と右の図の表示範囲に収まらないときは、警告を出して描かない。[事実: `map_render.py:146-160`]
 - `links:` を書かない、または `addresses`/`sections` が空なら、何も描かない。[事実: 検証 4 の `links`、`lk0`]
 
@@ -363,7 +364,7 @@ links:
 | `hide-name` | `auto` | 区間の名前を隠すか。`true`/`yes` で隠す、`false`/`no` で出す、`auto` は区間の高さが 20px 未満なら隠す | `style.py:88-90`、`section.py:43-52` |
 | `hide-address` | `auto` | 区間のアドレスを隠すか。値は上と同じ | 同上 |
 | `hide-size` | `auto` | 区間の大きさを隠すか。値は上と同じ | 同上 |
-| `break-type` | `≈` | `break` 区間の絵。`/`（斜線）、`≈`（二重の波）、`~`（波）、`...`（点） | `style.py:63`、`map_render.py:434-441` |
+| `break-type` | `≈` | `break` 区間の絵。`/`（斜線）、`≈`（二重の波）、`'~'`（波。引用符が無いと YAML の null になり、既定の `≈` で描かれる）、`...`（点） | `style.py:63`、`map_render.py:434-441` |
 | `break-size` | 20 | `break` 区間の高さ（px） | `style.py:64`、`area_view.py:173` |
 | `growth-arrow-size` | 1 | `grows-up`/`grows-down` の矢印の倍率 | `style.py:66`、`map_render.py:239` |
 | `growth-arrow-fill` | `white` | 同、矢印の塗り | `style.py:84`、`map_render.py:264` |
@@ -372,7 +373,7 @@ links:
 | `opacity` | 1 | `links.sections` の帯の透明度（0〜1）。他には使わない | `style.py:77`、`map_render.py:558` |
 
 - `hide-*` の値は YAML の真偽値（`true`、`yes`、`false`、`no`）か、文字列の `auto` を書く。内部では文字列化して `True`/`yes`、`False`/`no` と比べる。[事実: `section.py:43-46`。PyYAML は `yes` を真偽値 True として読む（検証 2）]
-- `break-type` に上の 4 種以外を書くと、`break` 区間の図が `None` になり、描画に失敗する可能性がある。[推定: `map_render.py:439-441` が一致しないとき何も返さない。検証していない]
+- `break-type` に上の 4 種以外を書くと、`AttributeError: 'NoneType' object has no attribute 'elementname'` で描画に失敗する。[事実: 検証 8]
 - 未知のキーを `style:` に書くと属性として付くだけで、描画では読まれない。エラーにならない。[事実: `style.py:35-36`]
 
 ### 3.10 実装にあるが YAML から効かないもの
@@ -396,7 +397,7 @@ map:
   - {address: 0x1000, size: 0x1000, id: ram, name: RAM}
 ```
 
-- [事実] 検証 4 で、この YAML から SVG が出て、`ROM`、`0x0`、`0x1000`、`RAM` の文字が入ることを確認した（検証 7）。
+- [事実] 検証 7 で、この YAML から SVG が出て、`ROM`、`0x0`、`0x1000`、`RAM` の文字が入ることを確認した。
 
 画像のリンク（ページ名と `file` を、実際のページ名とコードブロック名に合わせる）:
 
@@ -420,14 +421,14 @@ map:
   - {address: 0xA000, size: 0x1000, id: io, name: IO}
 areas:
   - area:
-      title: 全体
-      pos: [40, 70]
+      title: 下位
+      range: [0x0, 0x2000]
+      pos: [90, 70]
       size: [200, 400]
       labels:
         - {address: 0x1000, text: 境界, length: 30, side: left, directions: [out]}
   - area:
-      title: 下位
-      range: [0x0, 0x2000]
+      title: 全体
       pos: [400, 70]
       size: [200, 400]
 links:
@@ -435,7 +436,7 @@ links:
   style: {fill: yellow, opacity: 0.5}
 ```
 
-- [事実] 検証 7 で、この YAML が SVG になり、2 つの area の見出しと帯の色（`yellow`）が出ることを確認した。
+- [事実] 検証 8 で、この YAML を描画した画像を目視し、帯が左右の図の ROM と RAM の範囲に重なることを確認した。
 
 ### 4.3 Cosense に貼るときの決まり
 
@@ -444,8 +445,8 @@ links:
 - 空行を入れない。Cosense は空行でコードブロックを終えると想定している。[未確認: Cosense が空行をコードブロックの終端として扱うか、本文に空行を含めて返すかは確かめていない。YAML としては空行があっても読める（検証 5）]
 - インデントは空白のみ。タブは YAML が許さず、`map.yaml` の読み込みでエラーになる。[事実: 検証 6]
 - コメント（`#`）は使える。[事実: 検証 5]
-- 箇条書きの中に置くときは、`code:` の行と同じ階層に置き、中身をその 1 段下げる（scrapbox-writing 規約）。行頭に置いて、後続の箇条書きを巻き込まないようにする。
-- 文字コードは UTF-8。関数は子プロセスに `PYTHONUTF8=1` を渡し、YAML は UTF-8 で読む。日本語の `title` や `name` が使える。[事実: `api/memmap.py:37`、`map_file_loader.py:41`。検証 7]
+- 箇条書きの中に置くときは、`code:` の行と同じ階層に置き、中身をその 1 段下げる。行頭に置いて、後続の箇条書きを巻き込まないようにする。
+- 文字コードは UTF-8。関数は子プロセスに `PYTHONUTF8=1` を渡し、YAML は UTF-8 で読む。日本語の `title` や `name` が使える。[事実: `api/memmap.py:37`、`map_file_loader.py:42`。検証 7]
 - YAML を編集した後は、反映に最大 60 秒かかる（[2.3](#23-応答)）。
 
 ## 5. 制約と未確認の点
@@ -469,7 +470,6 @@ links:
 | U4 | [2.6](#26-捕まえない例外制限) の例外が起きたときの応答（500 か） | 実機で起こすのは難しい。ランタイムの仕様を調べる |
 | U5 | 取得と描画が合計で 15 秒を超えたときの挙動 | 同上 |
 | U6 | 区間が重なるとき、area が重なるときの描画 | 重なる YAML を描画して SVG を見る |
-| U7 | `break-type` に 4 種以外を書いたときの挙動 | 描画して確認する |
 
 ## 6. 検証の記録
 
@@ -483,7 +483,8 @@ links:
 | 4 | 主なキーの描画 | 下表 |
 | 5 | 未知の最上位キー、コメント、空行、CRLF | すべて描画できた |
 | 6 | 異常系 | `id` 欠落は `KeyError: 'id'`、`map` 無しは `KeyError: 'map'`、空ファイルは `TypeError: 'NoneType' ...`、構文エラーは YAML のエラー位置、タブインデントは YAML のエラー。`areas` 無しの `break` は `TypeError: list indices ...`。`flags` の型の食い違いは `TypeError: can only concatenate ...` |
-| 7 | 最小の例（4.1）と応用の例（4.2） | どちらも SVG が出た。文字と帯の色が入る |
+| 7 | 最小の例（4.1）と、訂正前の応用の例（4.2） | どちらも SVG が出た。文字と帯の色が入る |
+| 8 | 応用の例（4.2）の目視、`break-type`、`flags` の型の組み合わせ | Linux の Python 3.12 と LinkerScope ba13813 で描画した。`~` は引用符が無いと `≈` と同じ図になった。`map:` が配列で `sections:` が文字列のとき、追記した `grows-up` の矢印は出なかった |
 
 検証 4 の詳細（基準は 4 区間の YAML。変更した値が SVG に反映されたかを見た）:
 
@@ -504,11 +505,21 @@ links:
 | `flags: [grows-up, grows-down]` | RAM 区間 | 矢印が描かれた |
 | `flags: break`（`areas` あり） | GAP 区間 | 描画できた。`break-type` が `...` なら円 3 つ、`~` なら波の polyline |
 | `flags: break`（`areas` 無し、文字列・配列とも） | GAP 区間 | `TypeError`（エラー SVG になる） |
-| `hide-name`/`hide-address`/`hide-size` | `true` | 3 つとも `true` で文字が 0 個。1 つだけ `true`/`yes` にすると、12 個の文字のうちその種類の 3 個が消えた |
+| `hide-name`/`hide-address`/`hide-size` | `true` | 3 つとも `true` で文字が 0 個。1 つだけ `true`/`yes` にすると、その種類の 4 個（4 区間分）が消えた |
 | `hide-*: auto` | area の高さを 60 に縮める | 文字が減った（高さ 20px 未満の区間で隠れる） |
 | `links` | `addresses`、`sections`、`style: {fill: yellow}` | 線（`hlines`）と帯（`yellow`）が出た。`links` を書かないと出ない |
 | 空行 | map の行の間に空行 | YAML としては描画できた |
 
 ## 訂正履歴
 
-なし。
+2026-12-05:
+
+| 箇所 | 訂正前 | 訂正の理由 |
+|---|---|---|
+| 4.2 | 先頭の area に `break` を置いた例 | 帯が区間の位置とずれ、ラベルが図の外に出る |
+| 3.3 の `size` | `break` を含む area の幅が 200px になることの記載なし | 指定した幅が使われない |
+| 3.6、結論 | `flags` の型を混ぜると必ず失敗する | `map:` が配列なら失敗せず、追記したフラグが無視される |
+| 3.7 の `address` | 必須 | 省略すると 0 になる |
+| 3.9 の `break-type` | `~` を引用符なしで記載。4 種以外の値の挙動は未確認（U7） | 引用符なしの `~` は null になる。4 種以外は描画に失敗する |
+| 2.5 | 取得のタイムアウトは接続時だけ | 2.6 の「読み込み中のタイムアウト」と矛盾する |
+| 6 の `hide-*` | 文字が 3 個消えた | 4 区間なので 4 個消える |
