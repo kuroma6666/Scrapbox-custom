@@ -1,10 +1,10 @@
 ---
 日付: 2026-12-05
 ステータス: 確定
-対象: cosense-memmap（Vercel 関数 `/api/memmap`）、LinkerScope コミット ba13813
+対象: memmappare（旧名 cosense-memmap、Vercel 関数 `/api/memmap`）、LinkerScope コミット ba13813
 ---
 
-# cosense-memmap 仕様書
+# memmappare 仕様書
 
 この仕組みを初めて使う人と、`api/memmap.py` を直す人のための仕様書である。使い方だけを知りたいときは [README.md](../README.md) を読む。
 
@@ -46,7 +46,7 @@
 - 実装を読むと、`break` フラグは `areas:` を 1 つ以上書かないと失敗する。`sections:` による上書きの `flags:` は、`map:` の `flags` と同じ型（文字列か配列）で書く。`flags` の型を誤ると、描画に失敗するか、追記したフラグが無視される（[3.6](#36-flags)）。
 - Cosense の画面での目視、YAML 編集後の更新、Cosense 側の空行の扱いは未確認（[5](#5-制約と未確認の点)）。
 
-確度の表記: `[事実]` は一次情報か手元の描画で確認した。`[推定]` は状況証拠からの推論。`[未確認]` は確認していない。根拠の `file:行` は cosense-memmap のソースのフォルダからの相対パスで、ソースはこのリポジトリに無い。`api/` で始まらない `.py` のパスは `linkerscope/` からの相対パスである。`linkerscope/` は [LinkerScope の ba13813](https://github.com/raulgotor/linkerscope/tree/ba13813088f886cbe8ae96e51700a41dfb4375e3) で読める。根拠に書いた README.md は cosense-memmap のソースに付属するもので、このリポジトリの README.md ではない。「検証」は [6](#6-検証の記録) の番号。
+確度の表記: `[事実]` は一次情報か手元の描画で確認した。`[推定]` は状況証拠からの推論。`[未確認]` は確認していない。根拠の `file:行` は memmappare のソースのフォルダからの相対パスで、ソースはこのリポジトリに無い。`api/` で始まらない `.py` のパスは `linkerscope/` からの相対パスである。`linkerscope/` は [LinkerScope の ba13813](https://github.com/raulgotor/linkerscope/tree/ba13813088f886cbe8ae96e51700a41dfb4375e3) で読める。根拠に書いた README.md は memmappare のソースに付属するもので、このリポジトリの README.md ではない。「検証」は [6](#6-検証の記録) の番号。
 
 ## 1. 全体の流れ
 
@@ -73,12 +73,14 @@ sequenceDiagram
 
 | 項目 | 内容 | 根拠 |
 |---|---|---|
-| URL | `https://cosense-memmap.vercel.app/api/memmap` | README.md「現在の結論」 |
+| URL | `https://memmappare.vercel.app/svg` | 2026-12-05 に curl で確認 |
+| 旧 URL | `https://cosense-memmap.vercel.app/api/memmap`。同じ SVG を返す | 同上 |
 | メソッド | GET のみ処理する（`do_GET` だけ実装） | `api/memmap.py:54` |
 | `page` | 必須。Cosense のページ名 | `api/memmap.py:57` |
 | `file` | 必須。コードブロックの名前（`code:memmap.yaml` なら `memmap.yaml`） | `api/memmap.py:57` |
 | 他のパラメータ | 無視する | `api/memmap.py:55` |
 
+- `/svg` は、Vercel のプロジェクトのルーティング規則（`svg`）が `/api/memmap` に割り当てている。規則は `vercel.json` ではなく Vercel 側にあり、再デプロイしても残る。[事実: `vercel routes list`]
 - `page` と `file` のどちらかが無い、または値が空のときは、`page と file を指定してください` のエラー SVG を返す。空値は `parse_qs` が捨てるため KeyError になる。[事実: `api/memmap.py:55-60`]
 - `page` はページ名と一致させる。違うと Cosense が 404 を返し、`エラー: HTTP Error 404: Not Found` のエラー SVG になる（memmap-test で実際に起きた）。[事実: README.md「使い方」]
 
@@ -114,7 +116,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["GET /api/memmap"] --> P{"page と file がある"}
+    A["GET /svg"] --> P{"page と file がある"}
     P -- いいえ --> E["エラー文の SVG（HTTP 200）"]
     P -- はい --> F{"YAML を取得できた"}
     F -- "いいえ（URLError）" --> E
@@ -403,7 +405,7 @@ map:
 画像のリンク（ページ名と `file` を、実際のページ名とコードブロック名に合わせる）:
 
 ```
-[https://cosense-memmap.vercel.app/api/memmap?page=<ページ名をURLエンコード>&file=memmap.yaml#.svg]
+[https://memmappare.vercel.app/svg?page=<ページ名をURLエンコード>&file=memmap.yaml#.svg]
 ```
 
 ### 4.2 応用の例
