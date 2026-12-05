@@ -1,0 +1,4 @@
+{
+  "framework": null,
+  "functions": { "api/memmap.py": { "maxDuration": 15 } }
+}

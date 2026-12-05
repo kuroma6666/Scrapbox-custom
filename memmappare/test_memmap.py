@@ -1,0 +1,48 @@
+"""実行: python -m unittest（svgwrite と PyYAML が要る）"""
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
+import memmap
+
+
+def to_map(text):
+    return memmap.table_to_map(("\ufeff" + text).encode("utf-8"))
+
+
+class TableTest(unittest.TestCase):
+    def test_size_column(self):
+        self.assertEqual(
+            to_map("アドレス,サイズ,名前,備考\n0x0000,16KB,ROM,読み出し専用\n`0x4000`,0x8000,[RAM],\n"),
+            [{"address": 0, "size": 0x4000, "id": "ROM", "name": "ROM", "flags": ""},
+             {"address": 0x4000, "size": 0x8000, "id": "RAM", "name": "RAM", "flags": ""}])
+
+    def test_end_column_is_inclusive(self):
+        self.assertEqual(to_map("開始,終了,領域\n0x0000,0x3FFF,ROM\n")[0]["size"], 0x4000)
+
+    def test_sizes(self):
+        for text, size in (("4096", 4096), ("1,024", 1024), ("64 KiB", 65536), ("2M", 2 << 20), ("0x10", 16)):
+            self.assertEqual(memmap.parse_size(text), size, text)
+
+    def test_errors(self):
+        for text in ("項目,内容\na,b\n", "アドレス,サイズ,名前\n8000,1K,ROM\n", "アドレス,サイズ,名前\n0x0,大,ROM\n",
+                     "アドレス,サイズ,名前\n,1K,ROM\n", "アドレス,サイズ,名前\n", "開始,終了,名前\n0x10,0x0,ROM\n", ""):
+            with self.assertRaises(ValueError, msg=text):
+                to_map(text)
+
+    def test_render_with_and_without_settings(self):
+        table = "アドレス,サイズ,名前,フラグ\n0x0,4K,ROM,\n0x1000,1M,空き,break\n0x101000,4K,RAM,grows-up\n".encode("utf-8")
+        yaml = "size: [500, 600]\nmap: [{address: 0, size: 1, id: old}]\n".encode("utf-8")
+        with mock.patch.object(memmap, "fetch", side_effect=lambda kind, page, name: table if kind == "table" else yaml):
+            for name, width in (("", "400"), ("memmap.yaml", "500")):
+                svg = memmap.render(memmap.load("p", "地図", name)).decode("utf-8")
+                self.assertIn('width="%s"' % width, svg)
+                self.assertIn(">地図<", svg)
+                self.assertIn(">RAM<", svg)
+                self.assertNotIn(">old<", svg)
+
+
+if __name__ == "__main__":
+    unittest.main()
