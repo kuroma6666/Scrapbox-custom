@@ -16,7 +16,7 @@ Cosense（Scrapbox）で使う UserScript とブックマークレットは [Use
 
 memmappare は、Cosense のページに書いた表か YAML をメモリマップの SVG 画像にする Vercel 上のサービスである。ソースコードは [memmappare/](memmappare/) にある。描画には [LinkerScope](https://github.com/raulgotor/linkerscope) を使う。
 
-ページに画像リンクと表を書く。表のセルはタブで区切る。
+ページに画像リンクと表を書く。表のセルは、タブか 2 つ以上の空白で区切る。
 
 ```
 [https://memmappare.vercel.app/svg?page=<ページ名>&table=memmap#.svg]

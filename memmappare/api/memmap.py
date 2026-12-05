@@ -31,6 +31,7 @@ COLUMNS = {  # 表の見出しと、その列の意味。ここに無い見出�
     "名前": "name", "領域": "name", "name": "name",
     "フラグ": "flags", "flags": "flags",
 }
+FLAGS = {"break", "hidden", "grows-up", "grows-down"}
 UNITS = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
 
 
@@ -66,9 +67,12 @@ def parse_size(text):
 
 def table_to_map(data):
     """Cosense の表の CSV を、LinkerScope の map: のリストにする。"""
-    rows = [[strip_markup(c) for c in row] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
-    if rows and len(rows[0]) == 1:
-        raise ValueError("表のセルをタブで区切ってください（空白では列に分かれません）")
+    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
+    if rows and len(rows[0]) == 1:  # タブが空白に変わった表。空白 1 つは名前の一部として残す
+        rows = [re.split(r"\s{2,}", row[0].strip()) for row in rows if row]
+        if len(rows[0]) == 1:
+            raise ValueError("表のセルを、タブか 2 つ以上の空白で区切ってください")
+    rows = [[strip_markup(c) for c in row] for row in rows]
     keys = [COLUMNS.get(h.lower()) for h in rows[0]] if rows else []
     if "address" not in keys or "name" not in keys or not {"end", "size"} & set(keys):
         raise ValueError("表の見出しに「アドレス」「名前」と、「サイズ」か「終了」が要ります")
@@ -84,7 +88,8 @@ def table_to_map(data):
         if size <= 0:
             raise ValueError("サイズが 0 以下の行があります: %s" % " ".join(row))
         name = cell.get("name", hex(address))
-        sections.append({"address": address, "size": size, "id": name, "name": name, "flags": cell.get("flags", "")})
+        sections.append({"address": address, "size": size, "id": name, "name": name,
+                         "flags": " ".join(w for w in cell.get("flags", "").split() if w in FLAGS)})
     if not sections:
         raise ValueError("表に領域の行がありません")
     return sorted(sections, key=lambda s: s["address"])  # LinkerScope の break はアドレス順を前提にする
