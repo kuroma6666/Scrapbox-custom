@@ -40,6 +40,9 @@ class TableTest(unittest.TestCase):
                           "0x10000     0xFFE8000       空き    break\n")
         self.assertEqual([(s["size"], s["name"], s["flags"]) for s in sections],
                          [(0x10000, "Boot ROM", ""), (0xFFE8000, "空き", "break")])
+        # タブの行と空白の行が混ざった表
+        sections = to_map("アドレス       サイズ  名前    フラグ  備考\n0x0,64KB,ROM,起動コード\n0x10000     32KB    RAM     grows-up,,,\n")
+        self.assertEqual([(s["name"], s["flags"]) for s in sections], [("ROM", ""), ("RAM", "grows-up")])
         with self.assertRaisesRegex(ValueError, "2 つ以上の空白"):
             to_map("アドレス サイズ 名前\n0x0 1K ROM\n")
 

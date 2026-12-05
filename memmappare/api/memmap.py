@@ -46,6 +46,11 @@ def fetch(kind, page, name):
     return data
 
 
+def split_row(row):
+    """タブが空白に変わった行を、2 つ以上続く空白で列に分ける。空白 1 つは名前の一部として残す。"""
+    return re.split(r"\s{2,}", row[0].strip()) if row and not any(row[1:]) else row
+
+
 def strip_markup(cell):
     """セル全体を囲むリンクとコードの記法を外す。UART[0] のような括弧は残す。"""
     return re.sub(r"^(?:`([^`]*)`|\[\[([^\[\]]*)\]\]|\[([^\[\]]*)\])$", r"\1\2\3", cell.strip())
@@ -67,12 +72,9 @@ def parse_size(text):
 
 def table_to_map(data):
     """Cosense の表の CSV を、LinkerScope の map: のリストにする。"""
-    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-    if rows and len(rows[0]) == 1:  # タブが空白に変わった表。空白 1 つは名前の一部として残す
-        rows = [re.split(r"\s{2,}", row[0].strip()) for row in rows if row]
-        if len(rows[0]) == 1:
-            raise ValueError("表のセルを、タブか 2 つ以上の空白で区切ってください")
-    rows = [[strip_markup(c) for c in row] for row in rows]
+    rows = [[strip_markup(c) for c in split_row(row)] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
+    if rows and len(rows[0]) == 1:
+        raise ValueError("表のセルを、タブか 2 つ以上の空白で区切ってください")
     keys = [COLUMNS.get(h.lower()) for h in rows[0]] if rows else []
     if "address" not in keys or "name" not in keys or not {"end", "size"} & set(keys):
         raise ValueError("表の見出しに「アドレス」「名前」と、「サイズ」か「終了」が要ります")
