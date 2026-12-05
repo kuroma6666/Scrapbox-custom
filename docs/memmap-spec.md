@@ -18,7 +18,7 @@
   - [2.3 応答](#23-応答)
   - [2.4 エラー時の挙動](#24-エラー時の挙動)
   - [2.5 上限と環境変数](#25-上限と環境変数)
-  - [2.6 捕まえない例外（制限）](#26-捕まえない例外制限)
+  - [2.6 捕まえる例外と捕まえない例外](#26-捕まえる例外と捕まえない例外)
 - [3. YAML の仕様](#3-yaml-の仕様)
   - [3.1 最上位のキー](#31-最上位のキー)
   - [3.2 map の項目](#32-map-の項目)
@@ -44,7 +44,7 @@
 - Cosense のページに書いた表（`table:`）か YAML（`code:` ブロック）を、Vercel 上の関数が取得し、LinkerScope でメモリマップの SVG にして返す。画像リンク 1 本で表示できる。
 - 表はアドレス、サイズ、名前の列があれば描ける（[4.4](#44-表で書く)）。見た目を変えるときは YAML を併用する。
 - YAML は LinkerScope の `map:`（区間の一覧）と設定（`areas:` など）を 1 ファイルにまとめた形である。最小は `map:` だけで、各区間に `address`、`size`、`id` が必須。
-- 関数は失敗しても HTTP 200 で、エラー文を入れた SVG を返す。ただし `api/memmap.py` が捕まえない例外があり、その場合は 200 の SVG にならない（[2.6](#26-捕まえない例外制限)）。
+- 関数は失敗しても HTTP 200 で、エラー文を入れた SVG を返す。取得のタイムアウトや切断、子プロセスの起動失敗もエラー文の SVG になる。`api/memmap.py` が捕まえない例外（コードの誤りで起きる `KeyError` など）だけは 200 の SVG にならない（[2.6](#26-捕まえる例外と捕まえない例外)）。
 - 実装を読むと、YAML だけで書くとき、`break` フラグは `areas:` を 1 つ以上書かないと失敗する（表では不要）。`sections:` による上書きの `flags:` は、`map:` の `flags` と同じ型（文字列か配列）で書く。`flags` の型を誤ると、描画に失敗するか、追記したフラグが無視される（[3.6](#36-flags)）。
 - Cosense の画面での目視、YAML 編集後の更新、Cosense 側の空行の扱いは未確認（[5](#5-制約と未確認の点)）。
 
@@ -123,13 +123,12 @@ flowchart TD
     A["GET /svg"] --> P{"page と、table か file がある"}
     P -- いいえ --> E["エラー文の SVG（HTTP 200）"]
     P -- はい --> F{"表や YAML を取得できた"}
-    F -- "いいえ（URLError）" --> E
-    F -- "いいえ（2.6 の例外）" --> X["エラー文の SVG を返さない"]
+    F -- "いいえ（OSError、HTTPException）" --> E
     F -- はい --> S{"どれも 64 KiB 以下で、表を読み取れた"}
     S -- いいえ --> E
     S -- はい --> T{"8 秒以内に描画が終わった"}
     T -- いいえ --> E
-    T -- "起動できない（2.6 の例外）" --> X
+    T -- "起動できない（OSError）" --> E
     T -- はい --> G{"SVG ファイルができた"}
     G -- いいえ --> E
     G -- はい --> O["メモリマップの SVG（HTTP 200）"]
@@ -138,12 +137,13 @@ flowchart TD
 | 原因 | 表示するメッセージ | 根拠 |
 |---|---|---|
 | `page` が無い、または `file` と `table` の両方が無い | `page と、file か table を指定してください` | `api/memmap.py:141-144` |
-| 取得に失敗（404、ネットワーク断など） | `エラー: <URLError の文字列>`（例: `HTTP Error 404: Not Found`） | `api/memmap.py:147-148` |
+| 取得に失敗（404、ネットワーク断、応答待ちのタイムアウト、接続の切断、本文の途切れ） | `エラー: <例外の文字列>`（例: `HTTP Error 404: Not Found`、`timed out`） | `api/memmap.py:147-148` |
 | YAML か表が 64 KiB を超える | `エラー: YAML が大きすぎます（上限 64 KiB）`（表なら「表が」） | `api/memmap.py:44-45,147-148` |
 | 表の見出しや値を読めない | `エラー: アドレスは 0x で始めてください: 8000` など | `api/memmap.py:59-97,147-148` |
 | 表と併用した YAML を読めない | `エラー: YAML を読めません: …`、`エラー: YAML の最上位は「キー: 値」の形で書いてください` | `api/memmap.py:105-110,147-148` |
 | 描画が 8 秒を超える | `時間内に描画できませんでした` | `api/memmap.py:145-146` |
 | LinkerScope が SVG を作れない | `エラー: <子プロセスの stderr の最終行>` | `api/memmap.py:123-125` |
+| 子プロセスを起動できない、一時ディレクトリを作れない | `エラー: <OSError の文字列>` | `api/memmap.py:116,121,147-148` |
 
 - 最後の行は、一時ディレクトリのパスを取り除いたうえで使う。多くは Python の例外の 1 行（例: `KeyError: 'id'`、`TypeError: ...`）になり、どの項目が悪いかの手掛かりが限られる。[事実: 検証 6]
 - 子プロセスの終了コードは見ない。SVG ファイルが作られなかったときだけエラーにする。LinkerScope が警告を出して続行する場合（絞り込みで区間が 0 件の area を飛ばすなど）は、エラーにならない。[事実: `api/memmap.py:123`]
@@ -164,19 +164,23 @@ flowchart TD
 - 取得は待ちが重なると 8 秒を超え（表と YAML を併用すると 2 回取得する）、描画にも最大 8 秒かかるので、合計は `maxDuration` の 15 秒を超えうる。実際に超えたときの挙動は未確認。[未確認]
 - 環境変数は Vercel の設定で変える。コード側に既定値があるので、未設定でも動く。
 
-### 2.6 捕まえない例外（制限）
+### 2.6 捕まえる例外と捕まえない例外
 
-`do_GET` が捕まえるのは `subprocess.TimeoutExpired`、`URLError`、`ValueError` の 3 種類だけである。[事実: `api/memmap.py:143-148`] 次の例外は捕まえず、200 のエラー SVG にならない。
+`do_GET` が捕まえるのは次の 4 種類であり、どれもエラー文の SVG と HTTP 200 を返す。[事実: `api/memmap.py:145-148`]
 
-| 例外 | 起きうる場面 | 実装での根拠 |
+| 例外 | 起きうる場面 | 根拠 |
 |---|---|---|
-| `TimeoutError`（`OSError` の一種） | 接続後、応答ヘッダの待ち、または本文の読み込み（`r.read`）中のタイムアウト | `TimeoutError` は `URLError` の子クラスではない（検証 2） |
-| `ConnectionResetError` など `OSError` | 応答の待ちか読み込み中の接続切断 | 同上 |
-| `http.client.IncompleteRead` など `HTTPException` | 本文が途中で切れた | `URLError` の子クラスではない（検証 2） |
-| `OSError`（子プロセスの起動失敗、一時ディレクトリの作成失敗） | 実行環境の障害 | `api/memmap.py:116,121` |
+| `subprocess.TimeoutExpired` | 描画が 8 秒を超えた | `api/memmap.py:122,145-146` |
+| `OSError` | 取得の失敗（`URLError`、`HTTPError` を含む）、応答ヘッダの待ちか本文の読み込み（`r.read`）中のタイムアウト（`TimeoutError`）、接続の切断（`ConnectionResetError` など）、子プロセスの起動失敗、一時ディレクトリの作成失敗 | `URLError` と `TimeoutError` は `OSError` の子クラス（検証 2）。`api/memmap.py:116,121` |
+| `http.client.HTTPException` | 本文が途中で切れた（`IncompleteRead`） | `IncompleteRead` は `OSError` の子クラスではない（検証 2） |
+| `ValueError` | YAML か表が大きすぎる、表や YAML を読めない、LinkerScope が SVG を作れない | `api/memmap.py:44-45,59-112,123-125` |
+
+`fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときに 200 のエラー SVG を返すことは、`test_memmap.py` の `HandlerTest` で確かめている（検証 9）。
+
+これ以外の例外（コードの誤りで起きる `KeyError`、`TypeError` など）は捕まえず、200 のエラー SVG にならない。
 
 - [推定] これらが起きると、Vercel の Python ランタイムが 500 を返し、Cosense の画像は壊れた画像になる。ランタイムの挙動は確認していない。
-- この制限は直していない。直すなら `except (URLError, ValueError)` を `except (OSError, ValueError, http.client.HTTPException)` に広げる案がある。`URLError` は `OSError` の子クラスなので、`OSError` を指定すれば足りる（検証 2）。
+- 子プロセスの起動失敗などの `OSError` の文字列には、実行環境のパスが入ることがある。メッセージは先頭 160 文字に切って表示する（[2.4](#24-エラー時の挙動) の `error_svg`）。
 
 ## 3. YAML の仕様
 
@@ -506,7 +510,7 @@ table:memmap
 | U1 | Cosense の画面で図が表示されること | memmap-test の画像リンクが [2.1](#21-リクエスト) の URL であることを確かめてから、ユーザーがページを目視する。curl では SVG を確認済み |
 | U2 | YAML を直した後に図が変わること | U1 の後に行う。memmap-test の `name: RAM` を `SRAM` に変え、1 分以上たってから再読み込みする。ページの編集はユーザーが行う。手元の描画では、名前の変更が SVG に出ることを確認済み（検証 4 の `rename`） |
 | U3 | Cosense のコードブロックで空行がどう扱われるか | 空行を入れたページを作り、`/api/code/...` の応答を見る |
-| U4 | [2.6](#26-捕まえない例外制限) の例外が起きたときの応答（500 か） | 実機で起こすのは難しい。ランタイムの仕様を調べる |
+| U4 | [2.6](#26-捕まえる例外と捕まえない例外) の捕まえない例外（コードの誤りによるもの）が起きたときの応答（500 か） | 実機で起こすのは難しい。ランタイムの仕様を調べる |
 | U5 | 取得と描画が合計で 15 秒を超えたときの挙動 | 同上 |
 | U6 | 区間が重なるとき、area が重なるときの描画 | 重なる YAML を描画して SVG を見る |
 
@@ -517,13 +521,14 @@ table:memmap
 | No | 内容 | 結果 |
 |---|---|---|
 | 1 | URL の組み立て（`api/memmap.py:40-41` と同じ式） | `a b` は `a_b`、`日本語/x` は `%E6%97%A5%E6%9C%AC%E8%AA%9E%2Fx` |
-| 2 | 例外クラスの継承 | `TimeoutError`、`IncompleteRead`、`ConnectionResetError` は `URLError` の子ではない。`URLError` は `OSError` の子。PyYAML は `yes` を `True` として読む |
+| 2 | 例外クラスの継承 | `TimeoutError`、`IncompleteRead`、`ConnectionResetError` は `URLError` の子ではない。`URLError` は `OSError` の子。`TimeoutError` と `ConnectionResetError` は `OSError` の子で、`IncompleteRead` は `OSError` の子ではない（`HTTPException` の子。sbc-njz で追記）。PyYAML は `yes` を `True` として読む |
 | 3 | 最上位 `size: [800, 900]` | SVG が `width="800" height="900"`。既定は 400 x 700 |
 | 4 | 主なキーの描画 | 下表 |
 | 5 | 未知の最上位キー、コメント、空行、CRLF | すべて描画できた |
 | 6 | 異常系 | `id` 欠落は `KeyError: 'id'`、`map` 無しは `KeyError: 'map'`、空ファイルは `TypeError: 'NoneType' ...`、構文エラーは YAML のエラー位置、タブインデントは YAML のエラー。`areas` 無しの `break` は `TypeError: list indices ...`。`flags` の型の食い違いは `TypeError: can only concatenate ...` |
 | 7 | 最小の例（4.1）と、訂正前の応用の例（4.2） | どちらも SVG が出た。文字と帯の色が入る |
 | 8 | 応用の例（4.2）の目視、`break-type`、`break-size`、`flags` の型の組み合わせ、`labels` の `side` | Linux の Python 3.12 と LinkerScope ba13813 で描画した。`~` は引用符が無いと `≈` と同じ図になった。`map:` が配列で `sections:` が文字列のとき、追記した `grows-up` の矢印は出なかった |
+| 9 | `fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときの `do_GET`（`test_memmap.py` の `HandlerTest`。sbc-njz で `except` を広げた後に実施） | どれも HTTP 200、`image/svg+xml`、`エラー: ` を含む SVG。広げる前のコードでは `TimeoutError`、`ConnectionResetError`、`IncompleteRead` の 3 つで例外が `do_GET` の外に出た |
 
 検証 4 の詳細（基準は 4 区間の YAML。変更した値が SVG に反映されたかを見た）:
 
@@ -565,3 +570,4 @@ table:memmap
 | 3.7 の `side` | `right` 以外はすべて左として扱う | `left` 以外の値では矢印の向きが逆になる |
 | 3.9 の `break-size` | 書ける場所の記載なし | `sections:` の `style` では効かない |
 | 6 の `hide-*` | 文字が 3 個消えた | 4 区間なので 4 個消える |
+| 2.6、2.4、結論 | `TimeoutError`、切断、`IncompleteRead`、子プロセスの起動失敗を捕まえない | `except` を `(OSError, ValueError, http.client.HTTPException)` に広げた（sbc-njz） |

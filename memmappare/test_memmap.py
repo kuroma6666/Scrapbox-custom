@@ -1,8 +1,11 @@
 """実行: python -m unittest（svgwrite と PyYAML が要る）"""
+import http.client
+import io
 import os
 import sys
 import unittest
 from unittest import mock
+from urllib.error import URLError
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "api"))
 import memmap
@@ -62,6 +65,28 @@ class TableTest(unittest.TestCase):
                 self.assertIn(">地図<", svg)
                 self.assertIn(">RAM<", svg)
                 self.assertNotIn(">old<", svg)
+
+
+def get(path):
+    """do_GET をソケット無しで呼び、応答のバイト列を返す。"""
+    h = memmap.handler.__new__(memmap.handler)
+    h.path, h.command, h.requestline, h.request_version = path, "GET", "GET %s HTTP/1.1" % path, "HTTP/1.1"
+    h.client_address, h.wfile = ("127.0.0.1", 0), io.BytesIO()
+    with mock.patch.object(h, "log_message"):
+        h.do_GET()
+    return h.wfile.getvalue()
+
+
+class HandlerTest(unittest.TestCase):
+    def test_fetch_errors_become_error_svg(self):
+        for exc in (TimeoutError("timed out"), ConnectionResetError("reset"), http.client.IncompleteRead(b"x", 3),
+                    URLError("down"), ValueError("bad")):
+            with self.subTest(exc=type(exc).__name__), mock.patch.object(memmap, "fetch", side_effect=exc):
+                head, _, body = get("/svg?page=p&table=t").partition(b"\r\n\r\n")
+                self.assertEqual(head.split(b"\r\n")[0].split()[1], b"200", head)
+                self.assertIn(b"Content-Type: image/svg+xml; charset=utf-8", head)
+                self.assertTrue(body.startswith(b"<svg"), body)
+                self.assertIn("エラー: ".encode("utf-8"), body)
 
 
 if __name__ == "__main__":
