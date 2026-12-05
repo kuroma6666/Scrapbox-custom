@@ -19,6 +19,10 @@ class TableTest(unittest.TestCase):
             [{"address": 0, "size": 0x4000, "id": "ROM", "name": "ROM", "flags": ""},
              {"address": 0x4000, "size": 0x8000, "id": "RAM", "name": "RAM", "flags": ""}])
 
+    def test_strip_markup(self):
+        for text, plain in (("UART[0]", "UART[0]"), ("`UART[0]`", "UART[0]"), ("[[RAM]]", "RAM"), ("[A] と [B]", "[A] と [B]")):
+            self.assertEqual(memmap.strip_markup(text), plain)
+
     def test_end_column_is_inclusive(self):
         self.assertEqual(to_map("開始,終了,領域\n0x0000,0x3FFF,ROM\n")[0]["size"], 0x4000)
 

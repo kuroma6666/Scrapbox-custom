@@ -45,8 +45,13 @@ def fetch(kind, page, name):
     return data
 
 
+def strip_markup(cell):
+    """セル全体を囲むリンクとコードの記法を外す。UART[0] のような括弧は残す。"""
+    return re.sub(r"^(?:`([^`]*)`|\[\[([^\[\]]*)\]\]|\[([^\[\]]*)\])$", r"\1\2\3", cell.strip())
+
+
 def parse_address(text):
-    if not re.fullmatch(r"0x[0-9a-fA-F_]+|0", text):  # 0x の無い 8000 は 10 進か 16 進か決められない
+    if not re.fullmatch(r"0[xX][0-9a-fA-F_]+|0", text):  # 0x の無い 8000 は 10 進か 16 進か決められない
         raise ValueError("アドレスは 0x で始めてください: %s" % text)
     return int(text, 16)
 
@@ -61,7 +66,7 @@ def parse_size(text):
 
 def table_to_map(data):
     """Cosense の表の CSV を、LinkerScope の map: のリストにする。"""
-    rows = [[c.strip().strip("[]`") for c in row] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
+    rows = [[strip_markup(c) for c in row] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
     keys = [COLUMNS.get(h.lower()) for h in rows[0]] if rows else []
     if "address" not in keys or "name" not in keys or not {"end", "size"} & set(keys):
         raise ValueError("表の見出しに「アドレス」「名前」と、「サイズ」か「終了」が要ります")
