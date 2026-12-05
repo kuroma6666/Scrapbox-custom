@@ -74,13 +74,13 @@ sequenceDiagram
 | 項目 | 内容 | 根拠 |
 |---|---|---|
 | URL | `https://memmappare.vercel.app/svg` | 2026-12-05 に curl で確認 |
-| 旧 URL | `https://cosense-memmap.vercel.app/api/memmap`。同じ SVG を返す | 同上 |
+| 旧 URL | `https://cosense-memmap.vercel.app/api/memmap`。2026-12-05 に廃止し、HTTP 410 を返す | 同上 |
 | メソッド | GET のみ処理する（`do_GET` だけ実装） | `api/memmap.py:54` |
 | `page` | 必須。Cosense のページ名 | `api/memmap.py:57` |
 | `file` | 必須。コードブロックの名前（`code:memmap.yaml` なら `memmap.yaml`） | `api/memmap.py:57` |
 | 他のパラメータ | 無視する | `api/memmap.py:55` |
 
-- `/svg` は、Vercel のプロジェクトのルーティング規則（`svg`）が `/api/memmap` に割り当てている。規則は `vercel.json` ではなく Vercel 側にあり、再デプロイしても残る。[事実: `vercel routes list`]
+- `/svg` は、Vercel のプロジェクトのルーティング規則（`svg`）が `/api/memmap` に割り当てている。規則は `vercel.json` ではなく Vercel 側にあり、再デプロイしても残る。[事実: `vercel routes list`、[vercel routes の文書](https://vercel.com/docs/cli/routes)]
 - `page` と `file` のどちらかが無い、または値が空のときは、`page と file を指定してください` のエラー SVG を返す。空値は `parse_qs` が捨てるため KeyError になる。[事実: `api/memmap.py:55-60`]
 - `page` はページ名と一致させる。違うと Cosense が 404 を返し、`エラー: HTTP Error 404: Not Found` のエラー SVG になる（memmap-test で実際に起きた）。[事実: README.md「使い方」]
 

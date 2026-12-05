@@ -48,4 +48,4 @@ code:memmap.yaml
 - 読めるのは kuroma6666 プロジェクトの公開ページだけである
 - 画像は 60 秒キャッシュされるため、YAML の変更が画像に出るまで 1 分ほどかかる
 
-YAML に書けるキー、エラー時の動き、制約は [memmappare 仕様書](docs/memmap-spec.md) にある。旧名の cosense-memmap の URL（`https://cosense-memmap.vercel.app/api/memmap`）で貼ったリンクも、そのまま使える。
+YAML に書けるキー、エラー時の動き、制約は [memmappare 仕様書](docs/memmap-spec.md) にある。旧名の cosense-memmap の URL（`https://cosense-memmap.vercel.app/api/memmap`）は廃止した。
