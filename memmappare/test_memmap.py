@@ -30,6 +30,14 @@ class TableTest(unittest.TestCase):
         for text, size in (("4096", 4096), ("1,024", 1024), ("64 KiB", 65536), ("2M", 2 << 20), ("0x10", 16)):
             self.assertEqual(memmap.parse_size(text), size, text)
 
+    def test_rows_are_sorted_by_address(self):
+        names = [s["name"] for s in to_map("アドレス,サイズ,名前\n0x2000,1K,IO\n0x1000,1K,RAM\n0x0,1K,ROM\n")]
+        self.assertEqual(names, ["ROM", "RAM", "IO"])
+
+    def test_space_separated_table(self):
+        with self.assertRaisesRegex(ValueError, "タブ"):
+            to_map("アドレス  サイズ  名前\n0x0  1K  ROM\n")
+
     def test_errors(self):
         for text in ("項目,内容\na,b\n", "アドレス,サイズ,名前\n8000,1K,ROM\n", "アドレス,サイズ,名前\n0x0,大,ROM\n",
                      "アドレス,サイズ,名前\n,1K,ROM\n", "アドレス,サイズ,名前\n", "開始,終了,名前\n0x10,0x0,ROM\n", ""):

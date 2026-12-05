@@ -57,7 +57,7 @@ def parse_address(text):
 
 
 def parse_size(text):
-    m = re.fullmatch(r"(0x[0-9a-fA-F_]+|[0-9][0-9_,]*)\s*(?:([KMG])i?)?B?", text, re.IGNORECASE)
+    m = re.fullmatch(r"(0x[0-9a-fA-F_]+|[0-9][0-9_,]*)\s*(?:([KMG])i?)?B?", text, re.IGNORECASE | re.ASCII)
     if not m:
         raise ValueError("サイズを読めません: %s" % text)
     number = int(m[1], 16) if m[1][:2].lower() == "0x" else int(m[1].replace(",", "").replace("_", ""))
@@ -67,6 +67,8 @@ def parse_size(text):
 def table_to_map(data):
     """Cosense の表の CSV を、LinkerScope の map: のリストにする。"""
     rows = [[strip_markup(c) for c in row] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
+    if rows and len(rows[0]) == 1:
+        raise ValueError("表のセルをタブで区切ってください（空白では列に分かれません）")
     keys = [COLUMNS.get(h.lower()) for h in rows[0]] if rows else []
     if "address" not in keys or "name" not in keys or not {"end", "size"} & set(keys):
         raise ValueError("表の見出しに「アドレス」「名前」と、「サイズ」か「終了」が要ります")
@@ -85,7 +87,7 @@ def table_to_map(data):
         sections.append({"address": address, "size": size, "id": name, "name": name, "flags": cell.get("flags", "")})
     if not sections:
         raise ValueError("表に領域の行がありません")
-    return sections
+    return sorted(sections, key=lambda s: s["address"])  # LinkerScope の break はアドレス順を前提にする
 
 
 def load(page, table, name):
