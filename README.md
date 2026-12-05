@@ -10,16 +10,16 @@ Cosense（Scrapbox）で使う UserScript とブックマークレットは [Use
 
 ## 目次
 
-- [メモリマップの画像（cosense-memmap）](#メモリマップの画像cosense-memmap)
+- [メモリマップの画像（memmappare）](#メモリマップの画像memmappare)
 
-## メモリマップの画像（cosense-memmap）
+## メモリマップの画像（memmappare）
 
-cosense-memmap は、Cosense のページに書いた YAML をメモリマップの SVG 画像にする Vercel 上のサービスである。ソースコードはこのリポジトリに無い。描画には [LinkerScope](https://github.com/raulgotor/linkerscope) を使う。
+memmappare は、Cosense のページに書いた YAML をメモリマップの SVG 画像にする Vercel 上のサービスである。ソースコードはこのリポジトリに無い。描画には [LinkerScope](https://github.com/raulgotor/linkerscope) を使う。
 
-ページに画像リンクと YAML のコードブロックを書く。次は [memmap-test](https://scrapbox.io/kuroma6666/memmap-test) ページの内容である。
+ページに画像リンクと YAML のコードブロックを書く。次は [memmap-test](https://scrapbox.io/kuroma6666/memmap-test) ページの YAML を表示する例である。
 
 ```
-[https://cosense-memmap.vercel.app/api/memmap?page=memmap-test&file=memmap.yaml#.svg]
+[https://memmappare.vercel.app/svg?page=memmap-test&file=memmap.yaml#.svg]
 code:memmap.yaml
  size: [500, 460]
  style:
@@ -48,4 +48,4 @@ code:memmap.yaml
 - 読めるのは kuroma6666 プロジェクトの公開ページだけである
 - 画像は 60 秒キャッシュされるため、YAML の変更が画像に出るまで 1 分ほどかかる
 
-YAML に書けるキー、エラー時の動き、制約は [cosense-memmap 仕様書](docs/memmap-spec.md) にある。
+YAML に書けるキー、エラー時の動き、制約は [memmappare 仕様書](docs/memmap-spec.md) にある。旧名の cosense-memmap の URL（`https://cosense-memmap.vercel.app/api/memmap`）は廃止した。
