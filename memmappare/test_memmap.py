@@ -88,6 +88,14 @@ class HandlerTest(unittest.TestCase):
                 self.assertTrue(body.startswith(b"<svg"), body)
                 self.assertIn("エラー: ".encode("utf-8"), body)
 
+    def test_unreadable_csv_becomes_error_svg(self):
+        # 引用符の外に \r だけがあると、csv.reader は csv.Error（ValueError の子ではない）を出す
+        with mock.patch.object(memmap, "fetch", return_value=b"a\rb\tc\n"):
+            head, _, body = get("/svg?page=p&table=t").partition(b"\r\n\r\n")
+        self.assertEqual(head.split(b"\r\n")[0].split()[1], b"200", head)
+        self.assertTrue(body.startswith(b"<svg"), body)
+        self.assertIn("エラー: 表を読めません".encode("utf-8"), body)
+
 
 if __name__ == "__main__":
     unittest.main()

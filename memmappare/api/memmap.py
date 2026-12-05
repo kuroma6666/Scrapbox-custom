@@ -72,7 +72,10 @@ def parse_size(text):
 
 def table_to_map(data):
     """Cosense の表の CSV を、LinkerScope の map: のリストにする。"""
-    rows = [[strip_markup(c) for c in split_row(row)] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
+    try:
+        rows = [[strip_markup(c) for c in split_row(row)] for row in csv.reader(io.StringIO(data.decode("utf-8-sig")))]
+    except csv.Error as e:  # 引用符の外に改行文字の \r だけがあるときなど。do_GET が捕まえる ValueError にする
+        raise ValueError("表を読めません: %s" % e)
     if rows and len(rows[0]) == 1:
         raise ValueError("表のセルを、タブか 2 つ以上の空白で区切ってください")
     keys = [COLUMNS.get(h.lower()) for h in rows[0]] if rows else []
