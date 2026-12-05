@@ -46,7 +46,7 @@
 - 実装を読むと、`break` フラグは `areas:` を 1 つ以上書かないと失敗する。`sections:` による上書きの `flags:` は、`map:` の `flags` と同じ型（文字列か配列）で書く。`flags` の型を誤ると、描画に失敗するか、追記したフラグが無視される（[3.6](#36-flags)）。
 - Cosense の画面での目視、YAML 編集後の更新、Cosense 側の空行の扱いは未確認（[5](#5-制約と未確認の点)）。
 
-確度の表記: `[事実]` は一次情報か手元の描画で確認した。`[推定]` は状況証拠からの推論。`[未確認]` は確認していない。根拠の `file:行` は cosense-memmap のソースのフォルダからの相対パスで、ソースはこのリポジトリに無い。`linkerscope/` は [LinkerScope の ba13813](https://github.com/raulgotor/linkerscope/tree/ba13813088f886cbe8ae96e51700a41dfb4375e3) で読める。根拠に書いた README.md は cosense-memmap のソースに付属するもので、このリポジトリの README.md ではない。「検証」は [6](#6-検証の記録) の番号。
+確度の表記: `[事実]` は一次情報か手元の描画で確認した。`[推定]` は状況証拠からの推論。`[未確認]` は確認していない。根拠の `file:行` は cosense-memmap のソースのフォルダからの相対パスで、ソースはこのリポジトリに無い。`api/` で始まらない `.py` のパスは `linkerscope/` からの相対パスである。`linkerscope/` は [LinkerScope の ba13813](https://github.com/raulgotor/linkerscope/tree/ba13813088f886cbe8ae96e51700a41dfb4375e3) で読める。根拠に書いた README.md は cosense-memmap のソースに付属するもので、このリポジトリの README.md ではない。「検証」は [6](#6-検証の記録) の番号。
 
 ## 1. 全体の流れ
 
@@ -162,8 +162,8 @@ flowchart TD
 
 | 例外 | 起きうる場面 | 実装での根拠 |
 |---|---|---|
-| `TimeoutError`（`OSError` の一種） | 接続後、本文の読み込み（`r.read`）中のタイムアウト | `TimeoutError` は `URLError` の子クラスではない（検証 2） |
-| `ConnectionResetError` など `OSError` | 読み込み中の接続切断 | 同上 |
+| `TimeoutError`（`OSError` の一種） | 接続後、応答ヘッダの待ち、または本文の読み込み（`r.read`）中のタイムアウト | `TimeoutError` は `URLError` の子クラスではない（検証 2） |
+| `ConnectionResetError` など `OSError` | 応答の待ちか読み込み中の接続切断 | 同上 |
 | `http.client.IncompleteRead` など `HTTPException` | 本文が途中で切れた | `URLError` の子クラスではない（検証 2） |
 | `OSError`（子プロセスの起動失敗、一時ディレクトリの作成失敗） | 実行環境の障害 | `api/memmap.py:33,38` |
 
@@ -210,7 +210,7 @@ YAML は `yaml.safe_load` で読む。[事実: `linkerscope/map_file_loader.py:4
 
 ### 3.3 areas（area の項目）
 
-`areas:` は `- area:` の配列で、各 area が 1 つの縦長の図になる。`areas:` を書かないと、全区間を 1 つの既定 area（位置 `[50, 50]`、大きさ `[200, 500]`）に描く。[事実: `linkerscope.py:57-67,106-111`、`helpers.py:6-8`]
+`areas:` は `- area:` の配列で、各 area が 1 つの縦長の図になる。`areas:` を書かないと、全区間を 1 つの既定 area（位置 `[50, 50]`、大きさ `[200, 500]`）に描く。[事実: `linkerscope.py:57-67,106-111`、`helpers.py:6-9`]
 
 ```yaml
 areas:
@@ -238,7 +238,7 @@ areas:
 
 ### 3.4 area の section-size と range（絞り込み）
 
-`range` と `section-size` は、その area に載せる区間を選ぶ。どちらも要素 1 個の配列にできる（最小だけ指定）。[事実: `helpers.py:14-24` の `safe_element_list_get` が、無い要素を `None`（制限なし）にする]
+`range` と `section-size` は、その area に載せる区間を選ぶ。どちらも要素 1 個の配列にできる（最小だけ指定）。[事実: `helpers.py:12-22` の `safe_element_list_get` が、無い要素を `None`（制限なし）にする]
 
 | キー | 条件（区間が残る条件） | 根拠 |
 |---|---|---|
@@ -270,7 +270,7 @@ areas:
 | `type` | 文字列 | 任意 | 元の値 | 置き換える。描画には使わない | `area_view.py:120` |
 | `flags` | 文字列か配列 | 任意 | 元の値 | 元の flags に**追記**する（置換ではない） | `area_view.py:123` |
 
-- `names` が `sections` の要素にあるだけで、`map` に無い `id` を指定しても何も起きない。[事実: 検証 4 の `names_unknown`]
+- `names` に、`map` に無い `id` を書いても何も起きない。[事実: `area_view.py:115-116`]
 - 上書きは、絞り込み（[3.4](#34-area-の-section-size-と-range絞り込み)）の後に、その area の区間へ適用する。絞り込みは上書き前の `address` と `size` で行う。[事実: `linkerscope.py:83-87`、`area_view.py:163`]
 - 区間のオブジェクトは area 間で複製される（`copy.deepcopy`）ので、ある area の上書きは別の area に影響しない。[事実: `linkerscope.py:83`]
 - `address` と `size` の上書きは、検証 4 の `sec_addr` で、`size: 0x2000` が反映され、画面に `0x2000` と出ることを確認した。
@@ -292,6 +292,7 @@ areas:
 2. **`map:` の `flags` が文字列なら、`sections:` の `flags` も文字列で書く。配列なら配列で書く。** `map:` が文字列で `sections:` が配列だと `TypeError: can only concatenate str (not "list") to str` になる。`map:` に `flags` を書かなかった区間の既定値は文字列 `''` なので、その区間に `sections:` で配列の `flags` を足すと失敗する。[事実: `map_file_loader.py:52`、`area_view.py:123`。検証 6]
 3. `map:` が配列で `sections:` が文字列のときは、配列に 1 文字ずつ追記され、`grows-up` などが判定に掛からなくなる。描画は失敗しない。[事実: 検証 8]
 4. 文字列の `flags` は部分一致で判定される（`hidden` を含む文字列なら `hidden` 扱い）。語を区切る規則は無い。複数書くときは配列が安全である。[事実: `section.py:34` などの `in` 判定]
+5. 載る区間が `break` 1 つだけの area は、`IndexError: list index out of range` で失敗する。[事実: 検証 8]
 
 `break` の見た目は style の `break-type` で選ぶ（[3.9](#39-style)）。
 
@@ -309,7 +310,7 @@ labels:
 | `address` | 整数 | 任意 | 0 | 線を引くアドレス。表示中の区間に含まれないと描かれない | `labels.py:53`、`map_render.py:172` |
 | `text` | 文字列 | 任意 | `Label` | 線の端に出す文字 | `labels.py:54`、`map_render.py:643-646` |
 | `length` | 数値（px） | 任意 | 20 | 線の長さ | `labels.py:55`、`map_render.py:610` |
-| `side` | `right` か `left` | 任意 | `right` | 線を出す側。`right` 以外はすべて左として扱う | `labels.py:57`、`map_render.py:599-607` |
+| `side` | `right` か `left` | 任意 | `right` | 線を出す側。`right` 以外は線を左に出す。`left` 以外の値では `out` の矢印の向きが逆になる | `labels.py:57`、`map_render.py:599-607,612-626` |
 | `directions` | `in`/`out` の配列、または 1 語の文字列 | 任意 | `[]`（矢印なし） | 矢印の向き。`in` は図に向かう、`out` は図から離れる | `labels.py:56`、`map_render.py:612-641` |
 | `style` | マップ | 任意 | area の style | 線の色や文字の見た目 | `labels.py:29` |
 
@@ -365,7 +366,7 @@ links:
 | `hide-address` | `auto` | 区間のアドレスを隠すか。値は上と同じ | 同上 |
 | `hide-size` | `auto` | 区間の大きさを隠すか。値は上と同じ | 同上 |
 | `break-type` | `≈` | `break` 区間の絵。`/`（斜線）、`≈`（二重の波）、`'~'`（波。引用符が無いと YAML の null になり、既定の `≈` で描かれる）、`...`（点） | `style.py:63`、`map_render.py:434-441` |
-| `break-size` | 20 | `break` 区間の高さ（px） | `style.py:64`、`area_view.py:173` |
+| `break-size` | 20 | `break` 区間の高さ（px）。最上位か area の `style` に書く。`sections:` の `style` に書いても効かない | `style.py:64`、`area_view.py:173` |
 | `growth-arrow-size` | 1 | `grows-up`/`grows-down` の矢印の倍率 | `style.py:66`、`map_render.py:239` |
 | `growth-arrow-fill` | `white` | 同、矢印の塗り | `style.py:84`、`map_render.py:264` |
 | `growth-arrow-stroke` | `black` | 同、矢印の縁 | `style.py:85`、`map_render.py:262` |
@@ -484,7 +485,7 @@ links:
 | 5 | 未知の最上位キー、コメント、空行、CRLF | すべて描画できた |
 | 6 | 異常系 | `id` 欠落は `KeyError: 'id'`、`map` 無しは `KeyError: 'map'`、空ファイルは `TypeError: 'NoneType' ...`、構文エラーは YAML のエラー位置、タブインデントは YAML のエラー。`areas` 無しの `break` は `TypeError: list indices ...`。`flags` の型の食い違いは `TypeError: can only concatenate ...` |
 | 7 | 最小の例（4.1）と、訂正前の応用の例（4.2） | どちらも SVG が出た。文字と帯の色が入る |
-| 8 | 応用の例（4.2）の目視、`break-type`、`flags` の型の組み合わせ | Linux の Python 3.12 と LinkerScope ba13813 で描画した。`~` は引用符が無いと `≈` と同じ図になった。`map:` が配列で `sections:` が文字列のとき、追記した `grows-up` の矢印は出なかった |
+| 8 | 応用の例（4.2）の目視、`break-type`、`break-size`、`flags` の型の組み合わせ、`labels` の `side` | Linux の Python 3.12 と LinkerScope ba13813 で描画した。`~` は引用符が無いと `≈` と同じ図になった。`map:` が配列で `sections:` が文字列のとき、追記した `grows-up` の矢印は出なかった |
 
 検証 4 の詳細（基準は 4 区間の YAML。変更した値が SVG に反映されたかを見た）:
 
@@ -522,4 +523,7 @@ links:
 | 3.7 の `address` | 必須 | 省略すると 0 になる |
 | 3.9 の `break-type` | `~` を引用符なしで記載。4 種以外の値の挙動は未確認（U7） | 引用符なしの `~` は null になる。4 種以外は描画に失敗する |
 | 2.5 | 取得のタイムアウトは接続時だけ | 2.6 の「読み込み中のタイムアウト」と矛盾する |
+| 2.6 | 読み込み中のタイムアウトと切断だけを記載 | 応答ヘッダを待つ間のタイムアウトと切断も捕まえない |
+| 3.7 の `side` | `right` 以外はすべて左として扱う | `left` 以外の値では矢印の向きが逆になる |
+| 3.9 の `break-size` | 書ける場所の記載なし | `sections:` の `style` では効かない |
 | 6 の `hide-*` | 文字が 3 個消えた | 4 区間なので 4 個消える |
