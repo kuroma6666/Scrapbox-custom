@@ -68,7 +68,7 @@ sequenceDiagram
 ```
 
 - 描画エンジンは OSS の [LinkerScope](https://github.com/raulgotor/linkerscope)（MIT）で、変更せずに同梱している。自作部分は `api/memmap.py` だけである。[事実: README.md「概要」]
-- 子プロセスの引数は `linkerscope.py <一時YAML> -c <同じ一時YAML> -o <一時SVG>`。同じファイルを map 入力と設定ファイルの両方に渡すので、`map:` と設定を 1 つの YAML に書ける。[事実: `api/memmap.py:121`]
+- 子プロセスの引数は `linkerscope.py <一時YAML> -c <同じ一時YAML> -o <一時SVG>`。同じファイルを map 入力と設定ファイルの両方に渡すので、`map:` と設定を 1 つの YAML に書ける。[事実: `api/memmap.py:124`]
 
 ## 2. HTTP の仕様
 
@@ -78,19 +78,19 @@ sequenceDiagram
 |---|---|---|
 | URL | `https://memmappare.vercel.app/svg` | 2026-12-05 に curl で確認 |
 | 旧 URL | `https://cosense-memmap.vercel.app/api/memmap`。2026-12-05 に廃止し、HTTP 410 を返す | 同上 |
-| メソッド | GET のみ処理する（`do_GET` だけ実装） | `api/memmap.py:137` |
-| `page` | 必須。Cosense のページ名 | `api/memmap.py:140` |
-| `table` | 表の名前（`table:memmap` なら `memmap`）。`file` か `table` のどちらかが必須 | `api/memmap.py:140-144` |
-| `file` | コードブロックの名前（`code:memmap.yaml` なら `memmap.yaml`）。`table` と併用すると、設定だけを使う | `api/memmap.py:100-112` |
-| 他のパラメータ | 無視する | `api/memmap.py:138` |
+| メソッド | GET のみ処理する（`do_GET` だけ実装） | `api/memmap.py:140` |
+| `page` | 必須。Cosense のページ名 | `api/memmap.py:143` |
+| `table` | 表の名前（`table:memmap` なら `memmap`）。`file` か `table` のどちらかが必須 | `api/memmap.py:143-147` |
+| `file` | コードブロックの名前（`code:memmap.yaml` なら `memmap.yaml`）。`table` と併用すると、設定だけを使う | `api/memmap.py:103-115` |
+| 他のパラメータ | 無視する | `api/memmap.py:141` |
 
 - `/svg` は、Vercel のプロジェクトのルーティング規則（`svg`）が `/api/memmap` に割り当てている。規則は `vercel.json` ではなく Vercel 側にあり、再デプロイしても残る。[事実: `vercel routes list`、[vercel routes の文書](https://vercel.com/docs/cli/routes)]
-- `page` が無いか、`file` と `table` の両方が無いとき（値が空のときを含む）は、`page と、file か table を指定してください` のエラー SVG を返す。[事実: `api/memmap.py:140-144`]
+- `page` が無いか、`file` と `table` の両方が無いとき（値が空のときを含む）は、`page と、file か table を指定してください` のエラー SVG を返す。[事実: `api/memmap.py:143-147`]
 - `page` はページ名と一致させる。違うと Cosense が 404 を返し、`エラー: HTTP Error 404: Not Found` のエラー SVG になる（memmap-test で実際に起きた）。[事実: README.md「使い方」]
 
 ### 2.2 Cosense からの取得
 
-- 取得 URL: YAML は `https://scrapbox.io/api/code/<プロジェクト>/<ページ>/<ファイル>`、表は `https://scrapbox.io/api/table/<プロジェクト>/<ページ>/<表の名前>.csv`。[事実: `api/memmap.py:40-41,104`]
+- 取得 URL: YAML は `https://scrapbox.io/api/code/<プロジェクト>/<ページ>/<ファイル>`、表は `https://scrapbox.io/api/table/<プロジェクト>/<ページ>/<表の名前>.csv`。[事実: `api/memmap.py:40-41,107`]
 - プロジェクトは環境変数 `COSENSE_PROJECT`、未設定なら `kuroma6666`。[事実: `api/memmap.py:23`]
 - ページ名は、空白を `_` に置き換えてから URL エンコードする（`safe=""` なので `/` も `%2F` になる）。ファイル名は URL エンコードのみ。[事実: `api/memmap.py:41`。検証 1 で `a b` が `a_b`、`日本語/x` が `%E6%97%A5%E6%9C%AC%E8%AA%9E%2Fx` になることを確認]
 - リクエストヘッダは `User-Agent: cosense-memmap/1.0` のみ。認証は付けない。[事実: `api/memmap.py:42`]
@@ -102,21 +102,21 @@ sequenceDiagram
 
 | ヘッダ | 値 | 根拠 |
 |---|---|---|
-| ステータス | 200 | `api/memmap.py:150` |
-| Content-Type | `image/svg+xml; charset=utf-8` | `api/memmap.py:151` |
-| Content-Security-Policy | `default-src 'none'; style-src 'unsafe-inline'` | `api/memmap.py:152` |
-| Cache-Control | `public, max-age=60` | `api/memmap.py:153` |
-| Content-Length | 本文のバイト数 | `api/memmap.py:154` |
+| ステータス | 200 | `api/memmap.py:153` |
+| Content-Type | `image/svg+xml; charset=utf-8` | `api/memmap.py:154` |
+| Content-Security-Policy | `default-src 'none'; style-src 'unsafe-inline'` | `api/memmap.py:155` |
+| Cache-Control | `public, max-age=60` | `api/memmap.py:156` |
+| Content-Length | 本文のバイト数 | `api/memmap.py:157` |
 
 - キャッシュ: 応答は 60 秒キャッシュされる。YAML を編集しても、反映までに最大 60 秒かかる。Vercel の CDN にも載る（実際の応答に `x-vercel-cache: HIT`、`age: 56` を確認）。[事実]
 - 関数側にキャッシュ無効化の手段（クエリでのバスター等）は実装していない。URL に `page`、`table`、`file` 以外のパラメータを足すとキャッシュキーが変わる可能性があるが、確認していない。[未確認]
-- 成功時の本文は、LinkerScope が書いた SVG ファイルそのもの。[事実: `api/memmap.py:126-127`]
+- 成功時の本文は、LinkerScope が書いた SVG ファイルそのもの。[事実: `api/memmap.py:129-130`]
 
 ### 2.4 エラー時の挙動
 
-エラー時は幅 900、高さ 60 の SVG に、赤字（`#a00`）でメッセージを 1 行入れて返す。メッセージは先頭 160 文字に切り、HTML エスケープする。[事実: `api/memmap.py:130-133`]
+エラー時は幅 900、高さ 60 の SVG に、赤字（`#a00`）でメッセージを 1 行入れて返す。メッセージは先頭 160 文字に切り、HTML エスケープする。[事実: `api/memmap.py:133-136`]
 
-200 で返す理由: 画像として読み込まれるため、4xx/5xx にするとブラウザは壊れた画像のアイコンだけを表示し、エラー文を見せられない。[事実: `api/memmap.py:149` のコメント]
+200 で返す理由: 画像として読み込まれるため、4xx/5xx にするとブラウザは壊れた画像のアイコンだけを表示し、エラー文を見せられない。[事実: `api/memmap.py:152` のコメント]
 
 ```mermaid
 flowchart TD
@@ -136,17 +136,18 @@ flowchart TD
 
 | 原因 | 表示するメッセージ | 根拠 |
 |---|---|---|
-| `page` が無い、または `file` と `table` の両方が無い | `page と、file か table を指定してください` | `api/memmap.py:141-144` |
-| 取得に失敗（404、ネットワーク断、応答待ちのタイムアウト、接続の切断、本文の途切れ） | `エラー: <例外の文字列>`（例: `HTTP Error 404: Not Found`、`timed out`） | `api/memmap.py:147-148` |
-| YAML か表が 64 KiB を超える | `エラー: YAML が大きすぎます（上限 64 KiB）`（表なら「表が」） | `api/memmap.py:44-45,147-148` |
-| 表の見出しや値を読めない | `エラー: アドレスは 0x で始めてください: 8000` など | `api/memmap.py:59-97,147-148` |
-| 表と併用した YAML を読めない | `エラー: YAML を読めません: …`、`エラー: YAML の最上位は「キー: 値」の形で書いてください` | `api/memmap.py:105-110,147-148` |
-| 描画が 8 秒を超える | `時間内に描画できませんでした` | `api/memmap.py:145-146` |
-| LinkerScope が SVG を作れない | `エラー: <子プロセスの stderr の最終行>` | `api/memmap.py:123-125` |
-| 子プロセスを起動できない、一時ディレクトリを作れない | `エラー: <OSError の文字列>` | `api/memmap.py:116,121,147-148` |
+| `page` が無い、または `file` と `table` の両方が無い | `page と、file か table を指定してください` | `api/memmap.py:144-147` |
+| 取得に失敗（404、ネットワーク断、応答待ちのタイムアウト、接続の切断、本文の途切れ） | `エラー: <例外の文字列>`（例: `HTTP Error 404: Not Found`、`timed out`） | `api/memmap.py:150-151` |
+| YAML か表が 64 KiB を超える | `エラー: YAML が大きすぎます（上限 64 KiB）`（表なら「表が」） | `api/memmap.py:44-45,150-151` |
+| 表の CSV を読めない（引用符の外に改行文字の `\r` だけがある） | `エラー: 表を読めません: new-line character seen in unquoted field - …` | `api/memmap.py:75-78,150-151` |
+| 表の見出しや値を読めない | `エラー: アドレスは 0x で始めてください: 8000` など | `api/memmap.py:59-100,150-151` |
+| 表と併用した YAML を読めない | `エラー: YAML を読めません: …`、`エラー: YAML の最上位は「キー: 値」の形で書いてください` | `api/memmap.py:108-113,150-151` |
+| 描画が 8 秒を超える | `時間内に描画できませんでした` | `api/memmap.py:148-149` |
+| LinkerScope が SVG を作れない | `エラー: <子プロセスの stderr の最終行>` | `api/memmap.py:126-128` |
+| 子プロセスを起動できない、一時ディレクトリを作れない | `エラー: <OSError の文字列>` | `api/memmap.py:119,124,150-151` |
 
 - 最後の行は、一時ディレクトリのパスを取り除いたうえで使う。多くは Python の例外の 1 行（例: `KeyError: 'id'`、`TypeError: ...`）になり、どの項目が悪いかの手掛かりが限られる。[事実: 検証 6]
-- 子プロセスの終了コードは見ない。SVG ファイルが作られなかったときだけエラーにする。LinkerScope が警告を出して続行する場合（絞り込みで区間が 0 件の area を飛ばすなど）は、エラーにならない。[事実: `api/memmap.py:123`]
+- 子プロセスの終了コードは見ない。SVG ファイルが作られなかったときだけエラーにする。LinkerScope が警告を出して続行する場合（絞り込みで区間が 0 件の area を飛ばすなど）は、エラーにならない。[事実: `api/memmap.py:126`]
 
 ### 2.5 上限と環境変数
 
@@ -154,10 +155,10 @@ flowchart TD
 |---|---|---|
 | YAML と表の最大サイズ | それぞれ 64 KiB（65536 バイト。超えたら拒否） | `api/memmap.py:25,43-45` |
 | Cosense の取得タイムアウト | 8 秒（接続と読み込みの、待ち 1 回ごと） | `api/memmap.py:26,42` |
-| 描画（子プロセス）のタイムアウト | 8 秒 | `api/memmap.py:26,122` |
+| 描画（子プロセス）のタイムアウト | 8 秒 | `api/memmap.py:26,125` |
 | 関数全体の最大実行時間 | 15 秒（`maxDuration`） | `vercel.json:3` |
 | 環境変数 `COSENSE_PROJECT` | 読むプロジェクト。既定 `kuroma6666` | `api/memmap.py:23` |
-| 子プロセスへ渡す環境変数 | 親の環境に `PYTHONPATH`（親の `sys.path`）と `PYTHONUTF8=1` を足す | `api/memmap.py:120` |
+| 子プロセスへ渡す環境変数 | 親の環境に `PYTHONPATH`（親の `sys.path`）と `PYTHONUTF8=1` を足す | `api/memmap.py:123` |
 | 依存パッケージ | `svgwrite==1.4.3`、`PyYAML==6.0.2` | `requirements.txt` |
 | フレームワーク指定 | `"framework": null` | `vercel.json:2` |
 
@@ -166,21 +167,21 @@ flowchart TD
 
 ### 2.6 捕まえる例外と捕まえない例外
 
-`do_GET` が捕まえるのは次の 4 種類であり、どれもエラー文の SVG と HTTP 200 を返す。[事実: `api/memmap.py:145-148`]
+`do_GET` が捕まえるのは次の 4 種類であり、どれもエラー文の SVG と HTTP 200 を返す。[事実: `api/memmap.py:148-151`]
 
 | 例外 | 起きうる場面 | 根拠 |
 |---|---|---|
-| `subprocess.TimeoutExpired` | 描画が 8 秒を超えた | `api/memmap.py:122,145-146` |
-| `OSError` | 取得の失敗（`URLError`、`HTTPError` を含む）、応答ヘッダの待ちか本文の読み込み（`r.read`）中のタイムアウト（`TimeoutError`）、接続の切断（`ConnectionResetError` など）、子プロセスの起動失敗、一時ディレクトリの作成失敗 | `URLError` と `TimeoutError` は `OSError` の子クラス（検証 2）。`api/memmap.py:116,121` |
+| `subprocess.TimeoutExpired` | 描画が 8 秒を超えた | `api/memmap.py:125,148-149` |
+| `OSError` | 取得の失敗（`URLError`、`HTTPError` を含む）、応答ヘッダの待ちか本文の読み込み（`r.read`）中のタイムアウト（`TimeoutError`）、接続の切断（`ConnectionResetError` など）、子プロセスの起動失敗、一時ディレクトリの作成失敗 | `URLError` と `TimeoutError` は `OSError` の子クラス（検証 2）。`api/memmap.py:119,124` |
 | `http.client.HTTPException` | 本文が途中で切れた（`IncompleteRead`） | `IncompleteRead` は `OSError` の子クラスではない（検証 2） |
-| `ValueError` | YAML か表が大きすぎる、表や YAML を読めない、LinkerScope が SVG を作れない | `api/memmap.py:44-45,59-112,123-125` |
+| `ValueError` | YAML か表が大きすぎる、表や YAML を読めない（`csv.Error` は `table_to_map` が `ValueError` に包む）、LinkerScope が SVG を作れない | `api/memmap.py:44-45,59-115,126-128` |
 
-`fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときに 200 のエラー SVG を返すことは、`test_memmap.py` の `HandlerTest` で確かめている（検証 9）。
+`fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときと、表の CSV が `csv.Error` を起こすときに 200 のエラー SVG を返すことは、`test_memmap.py` の `HandlerTest` で確かめている（検証 9。表の CSV の試験は sbc-jrx で追加した）。
 
 これ以外の例外（コードの誤りで起きる `KeyError`、`TypeError` など）は捕まえず、200 のエラー SVG にならない。
 
 - [推定] これらが起きると、Vercel の Python ランタイムが 500 を返し、Cosense の画像は壊れた画像になる。ランタイムの挙動は確認していない。
-- 子プロセスの起動失敗などの `OSError` の文字列には、実行環境のパスが入ることがある。メッセージは先頭 160 文字に切って表示する（[2.4](#24-エラー時の挙動) の `error_svg`）。
+- 子プロセスの起動失敗などの `OSError` の文字列には、実行環境のパスが入ることがあり、パスはそのまま表示される。`render` の `ValueError` と違い、一時ディレクトリのパスを取り除かない。表示は先頭 160 文字までである（[2.4](#24-エラー時の挙動) の `error_svg`）。
 
 ## 3. YAML の仕様
 
@@ -395,8 +396,8 @@ links:
 |---|---|---|
 | `map:` の `type`、`parent` | 読んで保持するだけで、描画のどこでも参照しない。`Sections.filter_type`/`filter_parent` は存在しない属性を参照しており、呼ばれてもいない | `section.py:20-21`、`sections.py:67-73`、検索で他に参照なし |
 | style の `size` | 既定値 2 を持つが、参照する箇所が無い | `style.py:71`（`style.size` を読むコードなし） |
-| `.map`（GNU ld のマップ）入力 | `linkerscope.py` は対応するが、関数は `.yaml` の名前の一時ファイルしか渡さないので使えない | `map_file_loader.py:19-27`、`api/memmap.py:118` |
-| LinkerScope の `--convert` | 関数は渡さない | `api/memmap.py:121` |
+| `.map`（GNU ld のマップ）入力 | `linkerscope.py` は対応するが、関数は `.yaml` の名前の一時ファイルしか渡さないので使えない | `map_file_loader.py:19-27`、`api/memmap.py:120` |
+| LinkerScope の `--convert` | 関数は渡さない | `api/memmap.py:124` |
 
 ## 4. 書き方
 
@@ -459,7 +460,7 @@ links:
 - インデントは空白のみ。タブは YAML が許さず、`map.yaml` の読み込みでエラーになる。[事実: 検証 6]
 - コメント（`#`）は使える。[事実: 検証 5]
 - 箇条書きの中に置くときは、`code:` の行と同じ階層に置き、中身をその 1 段下げる。行頭に置いて、後続の箇条書きを巻き込まないようにする。
-- 文字コードは UTF-8。関数は子プロセスに `PYTHONUTF8=1` を渡し、YAML は UTF-8 で読む。日本語の `title` や `name` が使える。[事実: `api/memmap.py:120`、`map_file_loader.py:42`。検証 7]
+- 文字コードは UTF-8。関数は子プロセスに `PYTHONUTF8=1` を渡し、YAML は UTF-8 で読む。日本語の `title` や `name` が使える。[事実: `api/memmap.py:123`、`map_file_loader.py:42`。検証 7]
 - YAML を編集した後は、反映に最大 60 秒かかる（[2.3](#23-応答)）。
 
 ### 4.4 表で書く
@@ -490,7 +491,7 @@ table:memmap
 - アドレスが離れた領域の間には、`break` の行を入れる。入れないと各領域の高さが 20px 未満になり、名前が隠れることがある（[3.9](#39-style) の `hide-name`）。
 - 図の見出しは表の名前になる。`break` も YAML なしで使える。
 - 大きさや色を変えるときは、`&file=memmap.yaml` を足し、[3.1](#31-最上位のキー) の `map` 以外のキーを YAML に書く。YAML に `map:` があっても、表の内容を使う。`areas:` を書くと、図の見出しも YAML の指定になる。
-- [事実: `api/memmap.py:27-112`、`test_memmap.py`。表の取得は公開ページの表で確かめた]
+- [事実: `api/memmap.py:27-115`、`test_memmap.py`。表の取得は公開ページの表で確かめた]
 
 ## 5. 制約と未確認の点
 
@@ -528,7 +529,7 @@ table:memmap
 | 6 | 異常系 | `id` 欠落は `KeyError: 'id'`、`map` 無しは `KeyError: 'map'`、空ファイルは `TypeError: 'NoneType' ...`、構文エラーは YAML のエラー位置、タブインデントは YAML のエラー。`areas` 無しの `break` は `TypeError: list indices ...`。`flags` の型の食い違いは `TypeError: can only concatenate ...` |
 | 7 | 最小の例（4.1）と、訂正前の応用の例（4.2） | どちらも SVG が出た。文字と帯の色が入る |
 | 8 | 応用の例（4.2）の目視、`break-type`、`break-size`、`flags` の型の組み合わせ、`labels` の `side` | Linux の Python 3.12 と LinkerScope ba13813 で描画した。`~` は引用符が無いと `≈` と同じ図になった。`map:` が配列で `sections:` が文字列のとき、追記した `grows-up` の矢印は出なかった |
-| 9 | `fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときの `do_GET`（`test_memmap.py` の `HandlerTest`。sbc-njz で `except` を広げた後に実施） | どれも HTTP 200、`image/svg+xml`、`エラー: ` を含む SVG。広げる前のコードでは `TimeoutError`、`ConnectionResetError`、`IncompleteRead` の 3 つで例外が `do_GET` の外に出た |
+| 9 | `fetch` が `TimeoutError`、`ConnectionResetError`、`IncompleteRead`、`URLError`、`ValueError` を出したときの `do_GET`（`test_memmap.py` の `HandlerTest`。sbc-njz で `except` を広げた後に実施） | どれも HTTP 200、`image/svg+xml`、`エラー: ` を含む SVG。広げる前のコードでは `TimeoutError`、`ConnectionResetError`、`IncompleteRead` の 3 つで例外が `do_GET` の外に出た。sbc-jrx で、表の CSV が `csv.Error` を起こす試験（`b"a\rb\tc\n"`）を足した。`ValueError` に包む前のコード（55d44dd）では `_csv.Error` が `do_GET` の外に出て、包んだ後は 200 の `エラー: 表を読めません` の SVG になった |
 
 検証 4 の詳細（基準は 4 区間の YAML。変更した値が SVG に反映されたかを見た）:
 
@@ -570,4 +571,5 @@ table:memmap
 | 3.7 の `side` | `right` 以外はすべて左として扱う | `left` 以外の値では矢印の向きが逆になる |
 | 3.9 の `break-size` | 書ける場所の記載なし | `sections:` の `style` では効かない |
 | 6 の `hide-*` | 文字が 3 個消えた | 4 区間なので 4 個消える |
+| 2.6 の最後の箇条書き | `OSError` の文字列にパスが入ることに続けて「先頭 160 文字に切って表示する」と記載 | 160 文字に切ってもパスは消えず、緩和策のように読める（sbc-jrx） |
 | 2.6、2.4、結論 | `TimeoutError`、切断、`IncompleteRead`、子プロセスの起動失敗を捕まえない | `except` を `(OSError, ValueError, http.client.HTTPException)` に広げた（sbc-njz） |
